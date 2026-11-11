@@ -253,10 +253,10 @@ inline void count_other_color(FlatHistogram &counter,
 
 // ----------------------------------------------------------------------
 /*!
- * \brief Calculate the occurrance count of each color in the given image
+ * \brief Calculate the occurrence count of each color in the given image
  *
  * \param image The image
- * \return The colormap with occurrance counts
+ * \return The colormap with occurrence counts
  */
 // ----------------------------------------------------------------------
 
@@ -709,7 +709,7 @@ const std::vector<Color> &ColorMapper::palette() const
 
 // ----------------------------------------------------------------------
 /*!
- * \brief Calculate the occurrance count of each color in the given image
+ * \brief Calculate the occurrence count of each color in the given image
  *
  * \param image The image
  * \return The histogram object

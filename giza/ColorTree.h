@@ -5,7 +5,7 @@
 
 // ----------------------------------------------------------------------
 /*!
- * \brief A near-tree of colors and their occurrance counts
+ * \brief A near-tree of colors and their occurrence counts
  *
  * The idea is to feed in colors in the order of their popularity
  * and then use the near-tree maximum distance information

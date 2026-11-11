@@ -40,7 +40,7 @@ inline double gammacorr(int color)
 
 // ----------------------------------------------------------------------
 /*!
- * \brief Euclidian distance between two colors
+ * \brief Euclidean distance between two colors
  *
  * See http://www.compuphase.com/cmetric.htm
  */
@@ -75,7 +75,7 @@ GammaColor ColorTree::gamma(Color color)
 
 // ----------------------------------------------------------------------
 /*!
- * \brief Euclidian distance between two gamma-corrected colors
+ * \brief Euclidean distance between two gamma-corrected colors
  *
  * See http://www.compuphase.com/cmetric.htm
  */
