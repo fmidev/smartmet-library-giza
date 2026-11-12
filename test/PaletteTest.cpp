@@ -1,7 +1,12 @@
 #include "ColorMapper.h"
+#include "ColorTypes.h"
 #include "Palette.h"
 #include <regression/tframe.h>
+#include <cairo.h>
 #include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
 
 using namespace std;
 

@@ -3,7 +3,6 @@
 #include "ColorMapOptions.h"
 #include "ColorTypes.h"
 #include <cairo/cairo.h>
-#include <functional>
 #include <vector>
 
 namespace Giza

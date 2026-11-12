@@ -1,14 +1,12 @@
 #include "Svg.h"
-#include "ColorMapper.h"
+#include "ColorMapOptions.h"
 #include "Giza.h"
 #include "WebpOptions.h"
-#include <macgyver/Exception.h>
-
 #include <cairo/cairo-pdf.h>
 #include <cairo/cairo-ps.h>
-#include <cairo/cairo.h>
-#include <gio/gio.h>
 #include <librsvg/rsvg.h>
+#include <macgyver/Exception.h>
+#include <cstddef>
 
 namespace
 {

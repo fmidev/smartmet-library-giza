@@ -1,10 +1,11 @@
 #include "ColorTree.h"
-#include <boost/move/make_unique.hpp>
+#include <gcem/gcem.hpp>
 #include <macgyver/Exception.h>
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
-#include <gcem/gcem.hpp>
+#include <string>
 
 namespace Giza
 {

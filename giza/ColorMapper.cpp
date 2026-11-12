@@ -1,15 +1,16 @@
 #include "ColorMapper.h"
 #include "ColorTree.h"
 #include <boost/lexical_cast.hpp>
-#include <boost/version.hpp>
 #include <macgyver/Exception.h>
 #include <algorithm>
+#include <cairo.h>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
-#include <memory>
-#include <set>
+#include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // boost::unordered_flat_map was introduced in Boost 1.81. Older toolchains
@@ -17,6 +18,7 @@
 // addressing table below.
 #if BOOST_VERSION >= 108100
 #include <boost/unordered/unordered_flat_map.hpp>
+
 #define GIZA_HAVE_BOOST_FLAT_MAP 1
 #endif
 

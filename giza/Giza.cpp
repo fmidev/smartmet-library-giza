@@ -1,5 +1,6 @@
 #include "Giza.h"
 #include "ColorMapper.h"
+#include "ColorTypes.h"
 #include "WebpOptions.h"
 #include <cairo/cairo.h>
 #include <macgyver/Exception.h>
@@ -12,6 +13,8 @@
 #include <cstring>
 #include <libdeflate.h>
 #include <map>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace Giza

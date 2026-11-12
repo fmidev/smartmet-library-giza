@@ -1,5 +1,6 @@
 #pragma once
 #include "ColorTypes.h"
+#include <cstddef>
 #include <unordered_map>
 #include <vector>
 

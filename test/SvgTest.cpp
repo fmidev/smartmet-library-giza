@@ -1,13 +1,23 @@
 #include "ColorMapOptions.h"
+#include "Magick++/Geometry.h"
+#include "Magick++/Image.h"
+#include "Magick++/Include.h"
+#include "MagickCore/compare.h"
 #include "Svg.h"
 #include "WebpOptions.h"
 #include <boost/functional/hash.hpp>
 #include <fmt/format.h>
-#include <macgyver/StringConversion.h>
 #include <regression/tframe.h>
-#include <Magick++.h>
+#include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
+#include <limits>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <unistd.h>
 
 using namespace std;
 

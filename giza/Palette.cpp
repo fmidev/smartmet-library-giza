@@ -1,5 +1,6 @@
 #include "Palette.h"
 #include <macgyver/Exception.h>
+#include <string>
 
 namespace Giza
 {

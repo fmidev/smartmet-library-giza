@@ -1,6 +1,6 @@
 #pragma once
 #include <cairo/cairo.h>
-
+#include <sys/types.h>
 #include <cstdint>
 #include <string>
 #include <vector>
