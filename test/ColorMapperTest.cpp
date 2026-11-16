@@ -1,10 +1,6 @@
 #include "ColorMapOptions.h"
 #include "ColorMapper.h"
-#include "Magick++/Functions.h"
-#include "Magick++/Geometry.h"
-#include "Magick++/Image.h"
-#include "Magick++/Include.h"
-#include "MagickCore/compare.h"
+#include <Magick++.h>
 #include <boost/functional/hash.hpp>
 #include <fmt/format.h>
 #include <regression/tframe.h>

@@ -1,8 +1,5 @@
 #include "ColorMapOptions.h"
-#include "Magick++/Geometry.h"
-#include "Magick++/Image.h"
-#include "Magick++/Include.h"
-#include "MagickCore/compare.h"
+#include <Magick++.h>
 #include "Svg.h"
 #include "WebpOptions.h"
 #include <boost/functional/hash.hpp>
