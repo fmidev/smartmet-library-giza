@@ -78,6 +78,33 @@ void png_argb()
 
 // ----------------------------------------------------------------------
 
+void webp_too_large()
+{
+  // libwebp cannot encode images wider than 16383 pixels. The failure must not
+  // be returned as an empty image.
+
+  cairo_surface_t* image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 16384, 1);
+  bool failed = false;
+  std::string webp;
+  try
+  {
+    webp = Giza::towebp(image);
+  }
+  catch (...)
+  {
+    failed = true;
+  }
+  cairo_surface_destroy(image);
+
+  if (!failed)
+    TEST_FAILED("Encoding a 16384 pixels wide image should fail, got " +
+                std::to_string(webp.size()) + " bytes");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 void webp_animation()
 {
   std::vector<cairo_surface_t*> frames;
@@ -121,6 +148,7 @@ class tests : public tframe::tests
   {
     TEST(png_argb);
     TEST(webp_animation);
+    TEST(webp_too_large);
   }
 };
 

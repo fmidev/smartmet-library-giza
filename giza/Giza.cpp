@@ -116,6 +116,12 @@ void giza_surface_write_to_webp_string(cairo_surface_t *image,
       }
 
       free(output);
+
+      // Zero size means the encoding failed, for example because the image is too large
+      if (sz == 0)
+        throw Fmi::Exception(BCP, "libwebp encoding failed")
+            .addParameter("width", std::to_string(width))
+            .addParameter("height", std::to_string(height));
     }
     else
     {
