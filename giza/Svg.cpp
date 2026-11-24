@@ -7,6 +7,9 @@
 #include <librsvg/rsvg.h>
 #include <macgyver/Exception.h>
 #include <cstddef>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace
 {
@@ -26,7 +29,29 @@ namespace
  */
 // ----------------------------------------------------------------------
 
-RsvgHandle *make_rsvg_handle(const std::string &svg)
+// Owners of the cairo and rsvg objects, so that they are released also when an exception
+// is thrown, for example when the request is cancelled
+
+struct SurfaceDeleter
+{
+  void operator()(cairo_surface_t *theSurface) const { cairo_surface_destroy(theSurface); }
+};
+
+struct ContextDeleter
+{
+  void operator()(cairo_t *theContext) const { cairo_destroy(theContext); }
+};
+
+struct RsvgDeleter
+{
+  void operator()(RsvgHandle *theHandle) const { g_object_unref(theHandle); }
+};
+
+using SurfacePtr = std::unique_ptr<cairo_surface_t, SurfaceDeleter>;
+using ContextPtr = std::unique_ptr<cairo_t, ContextDeleter>;
+using RsvgPtr = std::unique_ptr<RsvgHandle, RsvgDeleter>;
+
+RsvgPtr make_rsvg_handle(const std::string &svg)
 {
   if (svg.find("<!ENTITY") != std::string::npos)
     throw Fmi::Exception(BCP, "SVG input with XML entity declarations is not supported");
@@ -37,13 +62,35 @@ RsvgHandle *make_rsvg_handle(const std::string &svg)
 
   const auto *indata = reinterpret_cast<const guint8 *>(svg.c_str());
   GInputStream *stream = g_memory_input_stream_new_from_data(indata, svg.size(), nullptr);
-  RsvgHandle *handle = rsvg_handle_new_from_stream_sync(stream, nullptr, flags, nullptr, nullptr);
+  RsvgPtr handle(rsvg_handle_new_from_stream_sync(stream, nullptr, flags, nullptr, nullptr));
   g_object_unref(stream);
 
-  if (handle == nullptr)
+  if (!handle)
     throw Fmi::Exception(BCP, "Failed to get rsvg handle on the SVG data");
 
   return handle;
+}
+
+// The SVG rendered on an ARGB image. The context is destroyed before the image.
+struct ArgbImage
+{
+  SurfacePtr image;
+  ContextPtr cr;
+};
+
+ArgbImage render_argb(const std::string &svg)
+{
+  auto handle = make_rsvg_handle(svg);
+
+  RsvgDimensionData dimensions;
+  rsvg_handle_get_dimensions(handle.get(), &dimensions);
+
+  ArgbImage result;
+  result.image.reset(
+      cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dimensions.width, dimensions.height));
+  result.cr.reset(cairo_create(result.image.get()));
+  rsvg_handle_render_cairo(handle.get(), result.cr.get());
+  return result;
 }
 
 // ----------------------------------------------------------------------
@@ -52,7 +99,7 @@ RsvgHandle *make_rsvg_handle(const std::string &svg)
  */
 // ----------------------------------------------------------------------
 
-// Cairo callback for writing image chunks
+// Cairo callback for writing image chunks. No exception may pass through cairo.
 
 cairo_status_t stream_to_buffer(void *closure, const unsigned char *data, unsigned int length)
 {
@@ -64,7 +111,7 @@ cairo_status_t stream_to_buffer(void *closure, const unsigned char *data, unsign
   }
   catch (...)
   {
-    throw Fmi::Exception::Trace(BCP, "Operation failed!");
+    return CAIRO_STATUS_NO_MEMORY;
   }
 }
 
@@ -78,31 +125,30 @@ std::string svg_to_pdf_or_ps(const std::string &svg, bool ispdf)
 {
   try
   {
-    cairo_surface_t *image = nullptr;
-    cairo_t *cr = nullptr;
-    RsvgHandle *handle = make_rsvg_handle(svg);
+    auto handle = make_rsvg_handle(svg);
 
     RsvgDimensionData dimensions;
-    rsvg_handle_get_dimensions(handle, &dimensions);
+    rsvg_handle_get_dimensions(handle.get(), &dimensions);
 
+    // The surface writes the buffer when it is finished, which happens when both the
+    // context and the surface are gone
     std::string buffer;
-    if (ispdf)
-      image = cairo_pdf_surface_create_for_stream(
-          stream_to_buffer, &buffer, dimensions.width, dimensions.height);
-    else
     {
-      image = cairo_ps_surface_create_for_stream(
-          stream_to_buffer, &buffer, dimensions.width, dimensions.height);
-      // we always produce eps only
-      cairo_ps_surface_set_eps(image, 1);
+      SurfacePtr image;
+      if (ispdf)
+        image.reset(cairo_pdf_surface_create_for_stream(
+            stream_to_buffer, &buffer, dimensions.width, dimensions.height));
+      else
+      {
+        image.reset(cairo_ps_surface_create_for_stream(
+            stream_to_buffer, &buffer, dimensions.width, dimensions.height));
+        // we always produce eps only
+        cairo_ps_surface_set_eps(image.get(), 1);
+      }
+
+      ContextPtr cr(cairo_create(image.get()));
+      rsvg_handle_render_cairo(handle.get(), cr.get());
     }
-
-    cr = cairo_create(image);
-    rsvg_handle_render_cairo(handle, cr);
-
-    cairo_surface_destroy(image);
-    cairo_destroy(cr);
-    g_object_unref(handle);  // Deprecated: rsvg_handle_free(handle);
 
     return buffer;
   }
@@ -168,28 +214,8 @@ std::string towebp(const std::string &svg,
 {
   try
   {
-    cairo_surface_t *image = nullptr;
-    cairo_t *cr = nullptr;
-    RsvgHandle *handle = make_rsvg_handle(svg);
-
-    {
-      // BrainStorm::WriteLock lock(globalPngMutex);
-
-      RsvgDimensionData dimensions;
-      rsvg_handle_get_dimensions(handle, &dimensions);
-      image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dimensions.width, dimensions.height);
-      cr = cairo_create(image);
-      rsvg_handle_render_cairo(handle, cr);
-    }
-
-    g_object_unref(handle);  // Deprecated: rsvg_handle_free(handle);
-
-    std::string buffer = Giza::towebp(image, options, webpOptions);
-
-    cairo_surface_destroy(image);
-    cairo_destroy(cr);
-
-    return buffer;
+    const auto rendered = render_argb(svg);
+    return Giza::towebp(rendered.image.get(), options, webpOptions);
   }
   catch (...)
   {
@@ -211,45 +237,18 @@ std::string towebpanim(const std::vector<std::string> &svgs,
 {
   try
   {
+    std::vector<ArgbImage> rendered;
+    rendered.reserve(svgs.size());
     std::vector<cairo_surface_t *> frames;
-    std::vector<cairo_t *> contexts;
+    frames.reserve(svgs.size());
 
-    auto cleanup = [&frames, &contexts]()
+    for (const auto &svg : svgs)
     {
-      for (auto *image : frames)
-        cairo_surface_destroy(image);
-      for (auto *cr : contexts)
-        cairo_destroy(cr);
-    };
-
-    try
-    {
-      for (const auto &svg : svgs)
-      {
-        RsvgHandle *handle = make_rsvg_handle(svg);
-
-        RsvgDimensionData dimensions;
-        rsvg_handle_get_dimensions(handle, &dimensions);
-        cairo_surface_t *image =
-            cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dimensions.width, dimensions.height);
-        frames.push_back(image);
-        cairo_t *cr = cairo_create(image);
-        contexts.push_back(cr);
-        rsvg_handle_render_cairo(handle, cr);
-
-        g_object_unref(handle);
-      }
-
-      std::string buffer = Giza::towebpanim(frames, durations, loop_count, options, webpOptions);
-
-      cleanup();
-      return buffer;
+      rendered.push_back(render_argb(svg));
+      frames.push_back(rendered.back().image.get());
     }
-    catch (...)
-    {
-      cleanup();
-      throw;
-    }
+
+    return Giza::towebpanim(frames, durations, loop_count, options, webpOptions);
   }
   catch (...)
   {
@@ -286,28 +285,8 @@ std::string topng(const std::string &svg, const ColorMapOptions &options)
 {
   try
   {
-    cairo_surface_t *image = nullptr;
-    cairo_t *cr = nullptr;
-    RsvgHandle *handle = make_rsvg_handle(svg);
-
-    {
-      // BrainStorm::WriteLock lock(globalPngMutex);
-
-      RsvgDimensionData dimensions;
-      rsvg_handle_get_dimensions(handle, &dimensions);
-      image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dimensions.width, dimensions.height);
-      cr = cairo_create(image);
-      rsvg_handle_render_cairo(handle, cr);
-    }
-
-    g_object_unref(handle);  // Deprecated: rsvg_handle_free(handle);
-
-    std::string buffer = Giza::topng(image, options);
-
-    cairo_surface_destroy(image);
-    cairo_destroy(cr);
-
-    return buffer;
+    const auto rendered = render_argb(svg);
+    return Giza::topng(rendered.image.get(), options);
   }
   catch (...)
   {
@@ -344,28 +323,8 @@ uint *toargb(const std::string &svg, const ColorMapOptions &options)
 {
   try
   {
-    cairo_surface_t *image = nullptr;
-    cairo_t *cr = nullptr;
-    RsvgHandle *handle = make_rsvg_handle(svg);
-
-    {
-      // BrainStorm::WriteLock lock(globalPngMutex);
-
-      RsvgDimensionData dimensions;
-      rsvg_handle_get_dimensions(handle, &dimensions);
-      image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dimensions.width, dimensions.height);
-      cr = cairo_create(image);
-      rsvg_handle_render_cairo(handle, cr);
-    }
-
-    g_object_unref(handle);  // Deprecated: rsvg_handle_free(handle);
-
-    uint *buffer = Giza::toargb(image, options);
-
-    cairo_surface_destroy(image);
-    cairo_destroy(cr);
-
-    return buffer;
+    const auto rendered = render_argb(svg);
+    return Giza::toargb(rendered.image.get(), options);
   }
   catch (...)
   {
