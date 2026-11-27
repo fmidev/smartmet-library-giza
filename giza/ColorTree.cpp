@@ -126,9 +126,13 @@ void ColorTree::clear()
 {
   try
   {
-    right = std::make_unique<ColorTree>();
-    left = std::make_unique<ColorTree>();
+    right.reset();
+    left.reset();
     treesize = 0;
+    maxleft = -1.0;
+    maxright = -1.0;
+    has_leftcolor = false;
+    has_rightcolor = false;
   }
   catch (...)
   {
@@ -164,6 +168,8 @@ void ColorTree::insert(Color color, const GammaColor& colorgamma)
 {
   try
   {
+    ++treesize;
+
     if (!has_leftcolor)
     {
       leftcolor = color;
@@ -193,7 +199,6 @@ void ColorTree::insert(Color color, const GammaColor& colorgamma)
         maxright = std::max(maxright, dist_right);
 
         right->insert(color, colorgamma);
-        ++treesize;
       }
       else
       {
@@ -205,7 +210,6 @@ void ColorTree::insert(Color color, const GammaColor& colorgamma)
         maxleft = std::max(maxleft, dist_left);
 
         left->insert(color, colorgamma);
-        ++treesize;
       }
     }
   }
