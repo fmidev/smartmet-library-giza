@@ -77,6 +77,7 @@ rm -rf $RPM_BUILD_ROOT
 Summary: Giza development files
 Provides: %{SPECNAME}-devel
 Requires: %{SPECNAME}
+Requires: cairo-devel
 %if 0%{rhel} >= 8
 BuildRequires: librsvg2-devel >= 2.40.6
 %else
